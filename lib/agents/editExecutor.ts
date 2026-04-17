@@ -1,7 +1,12 @@
 import * as cheerio from "cheerio";
 import type { EditScript, PageStructure } from "@/lib/schemas";
 import { injectBaseUrl, rewriteAssetsToProxy } from "@/lib/fetchPage";
-import { buildStableSelector, findBestCtaElement, getElementActionText } from "@/lib/ctaTargeting";
+import {
+  buildStableSelector,
+  findBestCtaElement,
+  findCtaTargetsForUpdate,
+  getElementActionText,
+} from "@/lib/ctaTargeting";
 
 export function applyEdits(
   rawHtml: string,
@@ -16,11 +21,13 @@ export function applyEdits(
       switch (edit.editType) {
         case "text_replace":
         case "cta_update": {
-          const target = resolveEditTarget($, edit, pageStructure);
-          if (target.length > 0) {
-            const previousText = getElementActionText($, target);
-            setElementText(target, edit.newText);
-            edit.targetSelector = buildStableSelector($, target);
+          const targets = resolveEditTargets($, edit, pageStructure);
+          if (targets.length > 0) {
+            const previousText = getElementActionText($, targets[0]);
+            for (const target of targets) {
+              setElementText(target, edit.newText);
+            }
+            edit.targetSelector = targets.map((target) => buildStableSelector($, target)).join(", ");
             if (!edit.originalText || edit.originalText.trim().length === 0) {
               edit.originalText = previousText;
             }
@@ -66,31 +73,45 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
-function resolveEditTarget(
+function resolveEditTargets(
   $: cheerio.CheerioAPI,
   edit: EditScript["edits"][number],
   pageStructure: PageStructure
-): cheerio.Cheerio<any> {
+): cheerio.Cheerio<any>[] {
   const isCtaEdit = edit.targetElement === "primaryCTA" || edit.editType === "cta_update";
 
   if (isCtaEdit) {
-    return resolvePrimaryCta($, pageStructure, edit);
+    const targets = findCtaTargetsForUpdate($, {
+      selector: edit.targetSelector || pageStructure.primaryCTA.selector,
+      expectedText: edit.originalText,
+      originalText: pageStructure.primaryCTA.text,
+      proposedText: edit.newText,
+    });
+
+    if (targets.length > 0) {
+      return targets;
+    }
+
+    const fallbackCta = resolvePrimaryCta($, pageStructure, edit);
+    return fallbackCta.length > 0 ? [fallbackCta] : [];
   }
 
   const explicit = $(edit.targetSelector).first();
   if (explicit.length > 0) {
-    return explicit;
+    return [explicit];
   }
 
   if (edit.targetElement === "heroHeadline") {
-    return $(pageStructure.heroHeadline.selector).first();
+    const hero = $(pageStructure.heroHeadline.selector).first();
+    return hero.length > 0 ? [hero] : [];
   }
 
   if (edit.targetElement === "heroSubheadline" && pageStructure.heroSubheadline) {
-    return $(pageStructure.heroSubheadline.selector).first();
+    const subheadline = $(pageStructure.heroSubheadline.selector).first();
+    return subheadline.length > 0 ? [subheadline] : [];
   }
 
-  return explicit;
+  return [];
 }
 
 function resolvePrimaryCta(
@@ -102,6 +123,7 @@ function resolvePrimaryCta(
     selector: edit?.targetSelector || pageStructure.primaryCTA.selector,
     expectedText: edit?.originalText,
     originalText: pageStructure.primaryCTA.text,
+    proposedText: edit?.newText,
   });
 
   if (resolved && resolved.length > 0) {

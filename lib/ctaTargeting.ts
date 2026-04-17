@@ -5,6 +5,23 @@ interface CtaTargetingOptions {
   selector?: string;
   expectedText?: string;
   originalText?: string;
+  proposedText?: string;
+  authOriented?: boolean;
+}
+
+interface CtaCandidate {
+  node: AnyNode;
+  score: number;
+  text: string;
+  href: string;
+  inMain: boolean;
+  inHero: boolean;
+  inNavigation: boolean;
+  inSidebar: boolean;
+  hasActionVerb: boolean;
+  isLikelyControl: boolean;
+  isAuthCandidate: boolean;
+  isSignupCandidate: boolean;
 }
 
 const CTA_CANDIDATE_SELECTOR =
@@ -17,108 +34,267 @@ const NAV_LABEL_RE =
   /^(home|product|products|features|solutions|pricing|docs|blog|about|careers|support|login|log in|sign in)$/i;
 
 const NAV_CONTEXT_RE = /\b(menu|header|logo|footer|breadcrumb|topbar|globalnavigation|site-header)\b/i;
+const SIDEBAR_CONTEXT_RE = /\b(sidebar|aside|sidenav|side-nav|rail|drawer|panel)\b/i;
+const HERO_CONTEXT_RE = /\b(hero|masthead|banner|above-the-fold)\b/i;
 const CTA_CONTEXT_RE = /\b(hero|cta|button|primary|action|signup|trial|get-started|start)\b/i;
 const ACTION_HREF_RE = /\b(signup|sign-up|trial|get-started|start|demo|contact|book|buy|checkout)\b/i;
 const NAV_HREF_RE = /^\/(product|products|features|feature|pricing|about|blog|docs|help|support|home)(\/|$)/i;
 const NON_CTA_CONTROL_RE = /\b(accordion|carousel|tab|toggle|play|pause|dropdown|menuitem|trigger)\b/i;
+const AUTH_CTA_TEXT_RE = /\b(sign[\s-]*in|log[\s-]*in|login|account|dashboard|portal)\b/i;
+const AUTH_CTA_HREF_RE = /\b(signin|sign-in|login|log-in|account|dashboard|auth)\b/i;
+const SIGNUP_CTA_TEXT_RE = /\b(sign[\s-]*up|signup|free|trial|get\s*started|start\s*free)\b/i;
+const SIGNUP_CTA_HREF_RE = /\b(signup|sign-up|trial|pricing|free)\b/i;
 
 export function findBestCtaElement(
   $: cheerio.CheerioAPI,
   options: CtaTargetingOptions = {}
 ): cheerio.Cheerio<any> | null {
+  const candidates = collectCtaCandidates($, options);
+  const best = chooseBest(candidates);
+  return best ? $(best.node) : null;
+}
+
+export function findCtaTargetsForUpdate(
+  $: cheerio.CheerioAPI,
+  options: CtaTargetingOptions = {}
+): cheerio.Cheerio<any>[] {
+  const authMode = isAuthOriented(
+    options,
+    normalizeText(options.expectedText),
+    normalizeText(options.originalText),
+    normalizeText(options.proposedText)
+  );
+
+  const candidates = collectCtaCandidates($, options);
+  if (candidates.length === 0) return [];
+
+  const heroOrMainCandidates = candidates.filter(
+    (candidate) =>
+      (candidate.inHero || candidate.inMain) &&
+      !candidate.inNavigation &&
+      !candidate.isLikelyControl &&
+      isViableCtaCandidate(candidate, authMode)
+  );
+
+  const navOrSidebarCandidates = candidates.filter(
+    (candidate) =>
+      (candidate.inNavigation || candidate.inSidebar) &&
+      !candidate.isLikelyControl &&
+      isViableCtaCandidate(candidate, authMode)
+  );
+
+  const heroBest = chooseBest(heroOrMainCandidates);
+  const navBest = chooseBest(navOrSidebarCandidates);
+
+  if (heroBest && navBest && heroBest.node !== navBest.node) {
+    return [$(heroBest.node), $(navBest.node)];
+  }
+  if (heroBest) {
+    return [$(heroBest.node)];
+  }
+  if (navBest) {
+    return [$(navBest.node)];
+  }
+
+  const fallback = chooseBest(candidates);
+  return fallback ? [$(fallback.node)] : [];
+}
+
+function collectCtaCandidates(
+  $: cheerio.CheerioAPI,
+  options: CtaTargetingOptions
+): CtaCandidate[] {
   const explicitCandidates = options.selector ? $(options.selector).toArray() : [];
   const fallbackCandidates = $(CTA_CANDIDATE_SELECTOR).toArray();
   const combined = dedupeNodes([...explicitCandidates, ...fallbackCandidates]);
 
-  if (combined.length === 0) {
-    return null;
-  }
+  if (combined.length === 0) return [];
 
   const expected = normalizeText(options.expectedText);
   const original = normalizeText(options.originalText);
+  const proposed = normalizeText(options.proposedText);
+  const authMode = isAuthOriented(options, expected, original, proposed);
+  const explicitSet = new Set(explicitCandidates);
 
-  let best: { node: AnyNode; score: number } | null = null;
-
+  const candidates: CtaCandidate[] = [];
   for (const node of combined) {
-    const el = $(node);
-    const text = normalizeText(getElementActionText($, el));
-    if (!text) continue;
+    const scored = scoreCtaCandidate($, node, explicitSet, expected, original, proposed, authMode);
+    if (scored) candidates.push(scored);
+  }
 
-    let score = 0;
+  return candidates;
+}
 
-    if (explicitCandidates.includes(node)) {
-      score += 12;
-    }
+function scoreCtaCandidate(
+  $: cheerio.CheerioAPI,
+  node: AnyNode,
+  explicitSet: Set<AnyNode>,
+  expected: string,
+  original: string,
+  proposed: string,
+  authMode: boolean
+): CtaCandidate | null {
+  const el = $(node);
+  const normalizedText = normalizeText(getElementActionText($, el));
+  if (!normalizedText) return null;
 
-    if (CTA_VERB_RE.test(text)) {
-      score += 35;
-    }
+  let score = 0;
+  const href = (el.attr("href") ?? "").toLowerCase();
+  const context = buildContextText($, el);
+  const inMain = isInContentArea($, el);
+  const inHero = isInHeroArea($, el, context);
+  const inNavigation = isLikelyGlobalNavigation($, el);
+  const inSidebar = isLikelySidebar($, el, context);
+  const hasActionVerb = CTA_VERB_RE.test(normalizedText);
+  const isLikelyControl = NON_CTA_CONTROL_RE.test(context);
+  const isAuthCandidate = AUTH_CTA_TEXT_RE.test(normalizedText) || AUTH_CTA_HREF_RE.test(href);
+  const isSignupCandidate =
+    SIGNUP_CTA_TEXT_RE.test(normalizedText) || SIGNUP_CTA_HREF_RE.test(href);
 
-    if (NAV_LABEL_RE.test(text)) {
-      score -= 55;
-    }
+  if (explicitSet.has(node)) {
+    score += 12;
+  }
 
-    const textLength = text.length;
-    if (textLength < 2 || textLength > 70) {
-      score -= 40;
-    }
+  if (hasActionVerb) {
+    score += 35;
+  }
 
-    const href = (el.attr("href") ?? "").toLowerCase();
-    if (ACTION_HREF_RE.test(href)) {
-      score += 14;
-    }
+  if (NAV_LABEL_RE.test(normalizedText) && !(authMode && isAuthCandidate)) {
+    score -= 55;
+  }
 
-    const context = buildContextText($, el);
-    if (CTA_CONTEXT_RE.test(context)) {
-      score += 24;
-    }
-    const inContentArea = isInContentArea($, el);
+  if (normalizedText.length < 2 || normalizedText.length > 70) {
+    score -= 40;
+  }
 
-    if (NAV_CONTEXT_RE.test(context) && !inContentArea) {
-      score -= 120;
-    }
+  if (ACTION_HREF_RE.test(href)) {
+    score += 14;
+  }
 
-    if (NON_CTA_CONTROL_RE.test(context)) {
-      score -= 70;
-    }
+  if (CTA_CONTEXT_RE.test(context)) {
+    score += 24;
+  }
 
-    if (isLikelyGlobalNavigation($, el)) {
-      score -= 90;
-    }
+  const authNavCandidate = authMode && isAuthCandidate;
 
-    if (NAV_HREF_RE.test(href)) {
-      score -= 40;
-    }
+  if (NAV_CONTEXT_RE.test(context) && !inMain && !inHero && !authNavCandidate) {
+    score -= 120;
+  }
 
-    if (inContentArea) {
-      score += 35;
-    }
+  if (isLikelyControl) {
+    score -= 70;
+  }
 
-    const wordCount = text.split(/\s+/).filter(Boolean).length;
-    if (wordCount > 8) {
-      score -= 28;
-    }
-    if (wordCount > 12) {
-      score -= 40;
-    }
+  if (inNavigation && !authNavCandidate) {
+    score -= 90;
+  }
 
-    if (isHidden(el)) {
-      score -= 60;
-    }
+  if (NAV_HREF_RE.test(href) && !authNavCandidate) {
+    score -= 40;
+  }
 
-    if (expected) {
-      score += similarityBoost(text, expected);
-    }
-    if (original) {
-      score += similarityBoost(text, original);
-    }
+  if (inMain) {
+    score += 35;
+  }
 
-    if (!best || score > best.score) {
-      best = { node, score };
+  if (inHero) {
+    score += 22;
+  }
+
+  if (inSidebar) {
+    score += 16;
+  }
+
+  if (authMode) {
+    if (isAuthCandidate) {
+      score += 120;
+    } else {
+      score -= 100;
+    }
+    if (isSignupCandidate && !isAuthCandidate) {
+      score -= 80;
     }
   }
 
-  return best ? $(best.node) : null;
+  const wordCount = normalizedText.split(/\s+/).filter(Boolean).length;
+  if (wordCount > 8) {
+    score -= 28;
+  }
+  if (wordCount > 12) {
+    score -= 40;
+  }
+
+  if (isHidden(el)) {
+    score -= 60;
+  }
+
+  if (expected) {
+    score += similarityBoost(normalizedText, expected);
+  }
+  if (original) {
+    score += similarityBoost(normalizedText, original);
+  }
+  if (proposed) {
+    score += similarityBoost(normalizedText, proposed);
+  }
+
+  return {
+    node,
+    score,
+    text: normalizedText,
+    href,
+    inMain,
+    inHero,
+    inNavigation,
+    inSidebar,
+    hasActionVerb,
+    isLikelyControl,
+    isAuthCandidate,
+    isSignupCandidate,
+  };
+}
+
+function chooseBest(candidates: CtaCandidate[]): CtaCandidate | null {
+  if (candidates.length === 0) return null;
+
+  let best = candidates[0];
+  for (const candidate of candidates) {
+    if (candidate.score > best.score) {
+      best = candidate;
+    }
+  }
+
+  return best;
+}
+
+function isViableCtaCandidate(candidate: CtaCandidate, authMode: boolean): boolean {
+  if (candidate.isLikelyControl) return false;
+
+  if (authMode) {
+    return candidate.isAuthCandidate && candidate.score >= 10;
+  }
+
+  const wordCount = candidate.text.split(/\s+/).filter(Boolean).length;
+  if (!candidate.hasActionVerb && !ACTION_HREF_RE.test(candidate.href) && wordCount > 6) {
+    return false;
+  }
+
+  return candidate.hasActionVerb || ACTION_HREF_RE.test(candidate.href) || candidate.score >= 40;
+}
+
+function isAuthOriented(
+  options: CtaTargetingOptions,
+  expected: string,
+  original: string,
+  proposed: string
+): boolean {
+  if (typeof options.authOriented === "boolean") {
+    return options.authOriented;
+  }
+
+  const text = `${expected} ${original} ${proposed}`.trim();
+  if (!text) return false;
+  return AUTH_CTA_TEXT_RE.test(text);
 }
 
 export function buildStableSelector(
@@ -209,7 +385,46 @@ function similarityBoost(candidate: string, target: string): number {
 }
 
 function isInContentArea($: cheerio.CheerioAPI, element: cheerio.Cheerio<any>): boolean {
-  return element.closest("main, section, article, form, .hero, [role='main']").length > 0;
+  if (element.closest("main, [role='main'], article, .hero, [class*='hero'], [id*='hero']").length > 0) {
+    return true;
+  }
+
+  const inSection = element.closest("section").length > 0;
+  if (!inSection) {
+    return false;
+  }
+
+  const outsidePrimaryContent =
+    element.closest("footer, [role='contentinfo'], header, nav, [role='navigation'], aside").length > 0;
+
+  return !outsidePrimaryContent;
+}
+
+function isInHeroArea(
+  $: cheerio.CheerioAPI,
+  element: cheerio.Cheerio<any>,
+  context: string
+): boolean {
+  if (HERO_CONTEXT_RE.test(context)) {
+    return true;
+  }
+
+  return element.closest(".hero, [class*='hero'], [id*='hero'], .masthead, [class*='banner']").length > 0;
+}
+
+function isLikelySidebar(
+  $: cheerio.CheerioAPI,
+  element: cheerio.Cheerio<any>,
+  context: string
+): boolean {
+  if (SIDEBAR_CONTEXT_RE.test(context)) {
+    return true;
+  }
+
+  return (
+    element.closest("aside, [role='complementary'], .sidebar, [class*='sidebar'], [id*='sidebar']")
+      .length > 0
+  );
 }
 
 function isHidden(element: cheerio.Cheerio<any>): boolean {

@@ -147,17 +147,26 @@ export function rewriteAssetsToProxy(
 
   $('link[rel="stylesheet"][href]').each((_, el) => {
     const href = $(el).attr("href");
-    if (href) $(el).attr("href", proxify(href));
+    if (href) {
+      $(el).attr("href", proxify(href));
+      stripSRIIfProxied($, el);
+    }
   });
 
   $('link[rel="preload"][href]').each((_, el) => {
     const href = $(el).attr("href");
-    if (href) $(el).attr("href", proxify(href));
+    if (href) {
+      $(el).attr("href", proxify(href));
+      stripSRIIfProxied($, el);
+    }
   });
 
   $("script[src]").each((_, el) => {
     const src = $(el).attr("src");
-    if (src) $(el).attr("src", proxify(src));
+    if (src) {
+      $(el).attr("src", proxify(src));
+      stripSRIIfProxied($, el);
+    }
   });
 
   $("img[src], source[src], video[src], audio[src], track[src]").each((_, el) => {
@@ -295,6 +304,16 @@ function isVisibilityGateDeclaration(declaration: string): boolean {
     /^visibility\s*:\s*hidden$/i.test(declaration) ||
     /^display\s*:\s*none$/i.test(declaration)
   );
+}
+
+function stripSRIIfProxied($: cheerio.CheerioAPI, element: any): void {
+  const node = $(element);
+  const target = node.attr("href") ?? node.attr("src");
+  if (!target) return;
+  if (!target.includes(PROXY_PREFIX)) return;
+
+  node.removeAttr("integrity");
+  node.removeAttr("crossorigin");
 }
 
 function formatDiagnosticMessage(message: string): string {
