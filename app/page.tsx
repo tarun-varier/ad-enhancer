@@ -266,8 +266,8 @@ export default function Home() {
   }
 
   function handleDemo() {
-    const ad = "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=600";
-    const pg = "https://stripe.com";
+    const ad = "https://gcdnb.pbrd.co/images/qsYyk-44eV32.png";
+    const pg = "https://www.notion.so/product";
     setAdInputMode("url");
     setAdUrl(ad);
     setPageUrl(pg);
