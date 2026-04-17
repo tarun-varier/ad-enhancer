@@ -306,7 +306,7 @@ export default function Home() {
         </div>
         <div className="app-header-spacer" />
         <a
-          href="https://github.com"
+          href="https://github.com/tarun-varier/ad-enhancer"
           target="_blank"
           rel="noopener noreferrer"
           className="btn-ghost"
@@ -315,7 +315,6 @@ export default function Home() {
           <Code size={14} />
           GitHub
         </a>
-        <a href="#" className="btn-ghost">Docs</a>
       </header>
 
       {/* Workspace */}
