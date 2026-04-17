@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ExternalLink, ImageOff } from "lucide-react";
 
 interface PreviewPanelProps {
   patchedHtmlBase64: string;
@@ -8,6 +9,8 @@ interface PreviewPanelProps {
 }
 
 export function PreviewPanel({ patchedHtmlBase64, originalUrl }: PreviewPanelProps) {
+  const [originalScreenshotFailed, setOriginalScreenshotFailed] = useState(false);
+
   const patchedHtml = useMemo(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -32,27 +35,36 @@ export function PreviewPanel({ patchedHtmlBase64, originalUrl }: PreviewPanelPro
             target="_blank"
             rel="noopener noreferrer"
             className="preview-pane-action"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
           >
-            Open ↗
+            <ExternalLink size={14} />
+            Open
           </a>
         </div>
         <div className="preview-pane-body">
-          <img
-            src={screenshotUrl}
-            alt="Original page screenshot"
-            className="preview-screenshot"
-            loading="lazy"
-            onError={(e) => {
-              const el = e.currentTarget as HTMLImageElement;
-              el.style.display = "none";
-              const parent = el.parentElement!;
-              parent.innerHTML = `<div class="preview-empty">
-                <span style="font-size:28px;margin-bottom:12px;">🔒</span>
-                <div class="label-sm" style="margin-bottom:8px">Screenshot blocked</div>
-                <a href="${originalUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--mint-300);font-size:13px;">Open original ↗</a>
-              </div>`;
-            }}
-          />
+          {originalScreenshotFailed ? (
+            <div className="preview-empty">
+              <ImageOff size={28} style={{ marginBottom: 12, color: "#8888aa" }} />
+              <div className="label-sm" style={{ marginBottom: 8 }}>Screenshot blocked</div>
+              <a
+                href={originalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--mint-300)", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <ExternalLink size={14} />
+                Open original
+              </a>
+            </div>
+          ) : (
+            <img
+              src={screenshotUrl}
+              alt="Original page screenshot"
+              className="preview-screenshot"
+              loading="lazy"
+              onError={() => setOriginalScreenshotFailed(true)}
+            />
+          )}
         </div>
       </div>
 
@@ -65,13 +77,15 @@ export function PreviewPanel({ patchedHtmlBase64, originalUrl }: PreviewPanelPro
           <span className="preview-pane-label" style={{ color: "var(--mint-300)" }}>Enhanced</span>
           <button
             className="preview-pane-action"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
             onClick={() => {
               const blob = new Blob([patchedHtml], { type: "text/html" });
               const url = URL.createObjectURL(blob);
               window.open(url, "_blank", "noopener,noreferrer");
             }}
           >
-            Open ↗
+            <ExternalLink size={14} />
+            Open
           </button>
         </div>
         <div className="preview-pane-body">

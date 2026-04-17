@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
         send("progress", {
           step: 1,
           total: 5,
-          message: "🔍 Analyzing ad creative...",
+          message: "Analyzing ad creative...",
         });
         const adAnalysis = await analyzeAd(
           adImageDataUrl
@@ -60,14 +60,14 @@ export async function POST(request: NextRequest) {
         send("progress", {
           step: 1,
           total: 5,
-          message: "✅ Ad analyzed",
+          message: "Ad analyzed",
           data: adAnalysis,
         });
 
         send("progress", {
           step: 2,
           total: 5,
-          message: "📄 Extracting page structure...",
+          message: "Extracting page structure...",
         });
         const { structure: pageStructure, truncated } =
           await extractPageStructure(pageUrl);
@@ -75,26 +75,26 @@ export async function POST(request: NextRequest) {
           step: 2,
           total: 5,
           message: truncated
-            ? "✅ Page structure mapped (HTML truncated at 500KB)"
-            : "✅ Page structure mapped",
+            ? "Page structure mapped (HTML truncated at 500KB)"
+            : "Page structure mapped",
         });
 
         send("progress", {
           step: 3,
           total: 5,
-          message: "🧠 Generating personalization strategy...",
+          message: "Generating personalization strategy...",
         });
         const editScript = await generateEditScript(adAnalysis, pageStructure);
         send("progress", {
           step: 3,
           total: 5,
-          message: `✅ ${editScript.edits.length} targeted edits generated`,
+          message: `${editScript.edits.length} targeted edits generated`,
         });
 
         send("progress", {
           step: 4,
           total: 5,
-          message: "⚙️ Applying surgical patches...",
+          message: "Applying surgical patches...",
         });
         const patchedHtml = applyEdits(
           pageStructure.rawHtml,
@@ -105,13 +105,13 @@ export async function POST(request: NextRequest) {
         send("progress", {
           step: 4,
           total: 5,
-          message: "✅ Patches applied cleanly",
+          message: "Patches applied cleanly",
         });
 
         send("progress", {
           step: 5,
           total: 5,
-          message: "✔️ Verifying output quality...",
+          message: "Verifying output quality...",
         });
         const verification = await verifyAndScore(
           pageStructure.rawHtml,
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
         send("progress", {
           step: 5,
           total: 5,
-          message: "✅ Quality verified",
+          message: "Quality verified",
         });
 
         send("complete", {

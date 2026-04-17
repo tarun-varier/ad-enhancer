@@ -1,6 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Bolt,
+  Check,
+  Columns2,
+  Code,
+  Download,
+  ExternalLink,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  RotateCcw,
+  Scissors,
+  Search,
+  ShieldCheck,
+  Wand2,
+  type LucideIcon,
+} from "lucide-react";
 import { ScanBadge } from "@/components/ScanBadge";
 import { ScoreBreakdown } from "@/components/ScoreBreakdown";
 import { PreviewPanel } from "@/components/PreviewPanel";
@@ -33,7 +50,40 @@ const STEP_LABELS = [
   "Verifying output",
 ];
 
-/* ─────────────────────────────────────────────────────── */
+const FEATURE_ITEMS: Array<{ icon: LucideIcon; title: string; desc: string }> = [
+  {
+    icon: Search,
+    title: "Vision analysis",
+    desc: "Claude reads the ad image and extracts offer, tone, urgency, and CTA.",
+  },
+  {
+    icon: FileText,
+    title: "Page extraction",
+    desc: "Fetches live HTML, parses semantic sections, handles bot protection.",
+  },
+  {
+    icon: Wand2,
+    title: "CRO personalizer",
+    desc: "Generates max 4 targeted edits. Every edit must cite the ad analysis.",
+  },
+  {
+    icon: Scissors,
+    title: "Edit executor",
+    desc: "Applies patches with cheerio. Base URLs injected for asset resolution.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "UI verifier",
+    desc: "Deterministic checks + AI summary. Produces the CRO confidence score.",
+  },
+  {
+    icon: Columns2,
+    title: "Side-by-side diff",
+    desc: "Original screenshot vs. patched HTML rendered full-size, right here.",
+  },
+];
+
+/* ------------------------------------------------------- */
 
 export default function Home() {
   const [phase, setPhase]           = useState<Phase>("idle");
@@ -181,7 +231,7 @@ export default function Home() {
               setErrorMsg(p.message);
               setPhase("error");
             }
-          } catch { /* malformed payload — skip */ }
+          } catch { /* malformed payload - skip */ }
         }
       }
     } catch (e) {
@@ -243,24 +293,35 @@ export default function Home() {
 
   return (
     <div className="app-shell">
-      {/* ── App bar ─────────────────────────────────────────────────── */}
+      {/* App bar */}
       <header className="app-header">
         <div className="app-logo">
-          <div className="app-logo-icon">⚡</div>
+          <div className="app-logo-icon" aria-hidden="true">
+            <Bolt size={16} strokeWidth={2.5} />
+          </div>
           <div>
             <div className="app-logo-name">AdEnhancer</div>
             <div className="app-logo-tag">CRO pipeline</div>
           </div>
         </div>
         <div className="app-header-spacer" />
-        <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="btn-ghost">GitHub</a>
+        <a
+          href="https://github.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-ghost"
+          style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+        >
+          <Code size={14} />
+          GitHub
+        </a>
         <a href="#" className="btn-ghost">Docs</a>
       </header>
 
-      {/* ── Workspace ───────────────────────────────────────────────── */}
+      {/* Workspace */}
       <div className="workspace">
 
-        {/* ════ Sidebar ══════════════════════════════════════════════ */}
+        {/* Sidebar */}
         <aside className="sidebar">
           <div className="sidebar-scroll">
 
@@ -284,7 +345,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* ── Input form (idle + error) ─────────────────────────── */}
+            {/* Input form (idle + error) */}
             {(phase === "idle" || phase === "error") && (
               <div className="sidebar-section">
                 <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -338,10 +399,10 @@ export default function Home() {
 
                     {adInputMode === "url" ? (
                       <div className="field">
-                        <span style={{ color: "#555570", fontSize: 13 }}>🖼</span>
+                        <ImageIcon size={14} style={{ color: "#555570" }} aria-hidden="true" />
                         <input
                           type="url"
-                          placeholder="https://…/ad-image.jpg"
+                          placeholder="https://.../ad-image.jpg"
                           className="input"
                           value={adUrl}
                           onChange={e => setAdUrl(e.target.value)}
@@ -375,7 +436,7 @@ export default function Home() {
                   <div>
                     <div className="label-sm" style={{ marginBottom: 6 }}>Landing Page URL</div>
                     <div className="field">
-                      <span style={{ color: "#555570", fontSize: 13 }}>🌐</span>
+                      <Globe size={14} style={{ color: "#555570" }} aria-hidden="true" />
                       <input
                         type="url" placeholder="https://example.com/landing"
                         className="input" value={pageUrl}
@@ -394,7 +455,7 @@ export default function Home() {
                       Start enhancement
                     </button>
                     <button type="button" className="btn-dark" onClick={handleDemo}>
-                      Demo →
+                      Demo
                     </button>
                   </div>
                 </form>
@@ -402,12 +463,14 @@ export default function Home() {
                 {/* Guidelines */}
                 <ul style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 8 }}>
                   {[
-                    "5-agent pipeline — from vision analysis to CRO scoring.",
+                    "5-agent pipeline - from vision analysis to CRO scoring.",
                     "Only rewrites headline, subheadline, and CTA.",
                     "Every edit cited from ad analysis JSON.",
                   ].map((text, i) => (
                     <li key={i} style={{ display: "flex", gap: 8, fontSize: 12, color: "#8888aa" }}>
-                      <span className="tick">✓</span>
+                      <span className="tick" aria-hidden="true">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
                       <span>{text}</span>
                     </li>
                   ))}
@@ -415,7 +478,7 @@ export default function Home() {
               </div>
             )}
 
-            {/* ── Pipeline steps (running) ──────────────────────────── */}
+            {/* Pipeline steps (running) */}
             {(phase === "running" || phase === "done") && (
               <div className="sidebar-section">
                 <div className="label-sm" style={{ marginBottom: 12 }}>Pipeline</div>
@@ -429,7 +492,7 @@ export default function Home() {
                   return (
                     <div key={step} className="step-row">
                       <span className={`step-num step-num--${status}`}>
-                        {status === "done" ? "✓" : step}
+                        {status === "done" ? <Check size={12} strokeWidth={3} /> : step}
                       </span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, color: status === "pending" ? "#555570" : "#f0f0f8", lineHeight: 1.4 }}>
@@ -474,7 +537,7 @@ export default function Home() {
               </div>
             )}
 
-            {/* ── Ad signal chips (once step 1 done) ───────────────── */}
+            {/* Ad signal chips (once step 1 done) */}
             {adAnalysis && (
               <div className="sidebar-section rise stagger-1">
                 <div className="label-sm" style={{ marginBottom: 10 }}>Ad signal</div>
@@ -496,7 +559,7 @@ export default function Home() {
               </div>
             )}
 
-            {/* ── Score + edits (done) ──────────────────────────────── */}
+            {/* Score + edits (done) */}
             {result && (
               <>
                 {/* Score */}
@@ -537,7 +600,7 @@ export default function Home() {
                             </span>
                           </div>
                           <div style={{ fontSize: 12, color: "#8888aa", fontFamily: "var(--font-mono)", textDecoration: "line-through", marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {edit.originalText || "—"}
+                            {edit.originalText || "-"}
                           </div>
                           <div style={{ fontSize: 12, color: "var(--mint-300)", fontFamily: "var(--font-mono)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {edit.newText}
@@ -561,16 +624,19 @@ export default function Home() {
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     <button
                       className="btn-primary"
+                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
                       onClick={() => {
                         const patchedHtml = atob(result.patchedHtmlBase64);
                         const blob = new Blob([patchedHtml], { type: "text/html" });
                         window.open(URL.createObjectURL(blob), "_blank", "noopener,noreferrer");
                       }}
                     >
-                      🌐 Open enhanced page
+                      <ExternalLink size={14} />
+                      Open enhanced page
                     </button>
                     <button
                       className="btn-dark"
+                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
                       onClick={() => {
                         const payload = { adAnalysis: result.adAnalysis, editScript: result.editScript, verification: result.verification, originalUrl: result.originalUrl };
                         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -580,41 +646,28 @@ export default function Home() {
                         a.click();
                       }}
                     >
-                      ⬇ Download JSON patch
+                      <Download size={14} />
+                      Download JSON patch
                     </button>
                     <button
                       className="btn-dark"
+                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
                       onClick={() => { setPhase("idle"); setResult(null); setAdAnalysis(null); setEvents([]); }}
                     >
-                      ↺ New enhancement
+                      <RotateCcw size={14} />
+                      New enhancement
                     </button>
                   </div>
                 </div>
               </>
             )}
           </div>
-
-          {/* Composer */}
-          <div className="sidebar-composer">
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <div className="avatar">AI</div>
-              <span style={{ fontSize: 12, color: "#8888aa" }}>
-                {phase === "done" ? "Ready for another run." : phase === "running" ? "Working on it…" : "Paste your URLs above."}
-              </span>
-            </div>
-            <div className="composer">
-              <button type="button" className="composer-icon" aria-label="Attach">⧉</button>
-              <button type="button" className="composer-icon" aria-label="Add">+</button>
-              <input type="text" placeholder="Send a message to the agent…" className="input" style={{ flex: 1, fontSize: 12 }} disabled />
-              <button type="button" className="composer-send" aria-label="Send">➤</button>
-            </div>
-          </div>
         </aside>
 
-        {/* ════ Main panel ════════════════════════════════════════════ */}
+        {/* Main panel */}
         <main className="main-panel">
 
-          {/* IDLE — empty state */}
+          {/* IDLE - empty state */}
           {phase === "idle" && (
             <div className="empty-state">
               <div className="empty-headline">
@@ -623,19 +676,14 @@ export default function Home() {
               </div>
               <p className="empty-sub">
                 Paste an ad creative and a landing page URL. The pipeline rewrites
-                your headline, CTA, and hero copy — then grades it against six CRO dimensions.
+                your headline, CTA, and hero copy, then grades it against six CRO dimensions.
               </p>
               <div className="feature-grid">
-                {[
-                  { icon: "🔍", title: "Vision analysis", desc: "Claude reads the ad image and extracts offer, tone, urgency, and CTA." },
-                  { icon: "📄", title: "Page extraction", desc: "Fetches live HTML, parses semantic sections, handles bot protection." },
-                  { icon: "🧠", title: "CRO personalizer", desc: "Generates max 4 targeted edits. Every edit must cite the ad analysis." },
-                  { icon: "⚙️", title: "Edit executor", desc: "Applies patches with cheerio. Base URLs injected for asset resolution." },
-                  { icon: "✔️", title: "UI verifier", desc: "Deterministic checks + AI summary. Produces the CRO confidence score." },
-                  { icon: "◨",  title: "Side-by-side diff", desc: "Original screenshot vs. patched HTML rendered full-size, right here." },
-                ].map(({ icon, title, desc }) => (
+                {FEATURE_ITEMS.map(({ icon: Icon, title, desc }) => (
                   <div key={title} className="feature-cell">
-                    <div className="feature-icon">{icon}</div>
+                    <div className="feature-icon" aria-hidden="true">
+                      <Icon size={20} strokeWidth={2.1} />
+                    </div>
                     <div className="feature-title">{title}</div>
                     <div className="feature-desc">{desc}</div>
                   </div>
@@ -644,7 +692,7 @@ export default function Home() {
             </div>
           )}
 
-          {/* RUNNING — animated scan */}
+          {/* RUNNING - animated scan */}
           {phase === "running" && (
             <div className="running-panel">
               <div className="running-scan">
@@ -655,13 +703,13 @@ export default function Home() {
               </div>
               <div style={{ textAlign: "center", position: "relative", zIndex: 1 }}>
                 <div className="display" style={{ fontWeight: 800, fontSize: 28 }}>
-                  Analyzing & enhancing…
+                  Analyzing and enhancing...
                 </div>
                 <div className="label-sm" style={{ marginTop: 8, color: "var(--mint-400)" }}>
-                  Step {Math.min(currentStep, 5)} of 5 · {seconds}s
+                  Step {Math.min(currentStep, 5)} of 5 - {seconds}s
                 </div>
                 <div style={{ fontSize: 13, color: "#8888aa", marginTop: 8, maxWidth: 360 }}>
-                  {lastMsgPerStep.get(currentStep) ?? STEP_LABELS[(currentStep - 1)] ?? "Processing…"}
+                  {lastMsgPerStep.get(currentStep) ?? STEP_LABELS[(currentStep - 1)] ?? "Processing..."}
                 </div>
               </div>
             </div>
@@ -674,13 +722,18 @@ export default function Home() {
                 <span style={{ color: "var(--amber-400)" }}>Something went wrong.</span>
               </div>
               <p className="empty-sub">{errorMsg}</p>
-              <button className="btn-dark" style={{ marginTop: 24 }} onClick={() => setPhase("idle")}>
-                ← Try again
+              <button
+                className="btn-dark"
+                style={{ marginTop: 24, display: "inline-flex", alignItems: "center", gap: 8 }}
+                onClick={() => setPhase("idle")}
+              >
+                <RotateCcw size={14} />
+                Try again
               </button>
             </div>
           )}
 
-          {/* DONE — full-height side-by-side preview */}
+          {/* DONE - full-height side-by-side preview */}
           {phase === "done" && result && (
             <PreviewPanel
               patchedHtmlBase64={result.patchedHtmlBase64}

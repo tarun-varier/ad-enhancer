@@ -153,57 +153,6 @@ body::before {
   border-bottom: none;
 }
 
-/* ─── Composer (bottom of sidebar) ──────────────────────────────────── */
-
-.sidebar-composer {
-  padding: 16px;
-  border-top: 1px solid var(--border);
-  background: var(--ink-900);
-  flex-shrink: 0;
-}
-
-.composer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--ink-800);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 8px 10px;
-}
-
-.composer-icon {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  color: #8888aa;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-.composer-icon:hover { color: var(--mint-300); border-color: var(--border-mint); }
-
-.composer-send {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--ink-950);
-  color: #f0f0f8;
-  border: 1px solid var(--border);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-
-.composer-send:hover { border-color: var(--border-mint); color: var(--mint-300); }
-
 /* ─── Main panel ─────────────────────────────────────────────────────── */
 
 .main-panel {
@@ -288,8 +237,14 @@ body::before {
 .feature-cell:hover { background: rgba(255, 255, 255, 0.04); }
 
 .feature-icon {
-  font-size: 20px;
-  line-height: 1;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  color: var(--mint-300);
 }
 
 .feature-title {
@@ -320,7 +275,7 @@ body::before {
 }
 
 .preview-divider::after {
-  content: "⟷";
+  content: "<>";
   position: absolute;
   top: 50%;
   left: 50%;
@@ -445,6 +400,11 @@ body::before {
   font-weight: 800;
   flex-shrink: 0;
   font-family: var(--font-mono);
+}
+
+.step-num svg {
+  width: 12px;
+  height: 12px;
 }
 
 .step-num--done {
